@@ -12,9 +12,10 @@ __pycache__/
 .venv/
 venv/
 
-# packet captures
+# data
 *.pcap
 *.pcapng
+results/
 
 # OS / editor junk
 .DS_Store
