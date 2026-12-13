@@ -1,0 +1,21 @@
+op,start,end,duration_ms,ok,error
+1,21:36:56.617,21:36:56.619,2.41,True,
+2,21:36:57.620,21:36:57.623,2.91,True,
+3,21:36:58.623,21:36:58.626,2.91,True,
+4,21:36:59.626,21:36:59.629,3.04,True,
+5,21:37:00.630,21:37:00.633,2.75,True,
+6,21:37:01.633,21:37:01.643,10.42,True,
+7,21:37:02.643,21:37:02.644,0.63,False,ConnectionError: connection closed by peer
+8,21:37:03.645,21:37:03.645,0.0,False,connection already failed; client does not reconnect
+9,21:37:04.645,21:37:04.645,0.0,False,connection already failed; client does not reconnect
+10,21:37:05.646,21:37:05.646,0.0,False,connection already failed; client does not reconnect
+11,21:37:06.646,21:37:06.646,0.0,False,connection already failed; client does not reconnect
+12,21:37:07.647,21:37:07.647,0.0,False,connection already failed; client does not reconnect
+13,21:37:08.647,21:37:08.647,0.0,False,connection already failed; client does not reconnect
+14,21:37:09.648,21:37:09.648,0.0,False,connection already failed; client does not reconnect
+15,21:37:10.648,21:37:10.648,0.0,False,connection already failed; client does not reconnect
+16,21:37:11.649,21:37:11.649,0.0,False,connection already failed; client does not reconnect
+17,21:37:12.649,21:37:12.649,0.0,False,connection already failed; client does not reconnect
+18,21:37:13.650,21:37:13.650,0.0,False,connection already failed; client does not reconnect
+19,21:37:14.650,21:37:14.650,0.0,False,connection already failed; client does not reconnect
+20,21:37:15.651,21:37:15.651,0.0,False,connection already failed; client does not reconnect

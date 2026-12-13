@@ -13,9 +13,7 @@ __pycache__/
 venv/
 
 # data
-#*.pcap
-#*.pcapng
-saved_results/
+captures/
 results/
 
 # OS / editor junk
