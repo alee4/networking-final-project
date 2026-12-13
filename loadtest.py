@@ -1,5 +1,5 @@
 """
-loadtest.py - Experiment 3: N concurrent clients, each doing OPS roundtrips
+loadtest.py - Experiment 3: N concurrent clients, each doing full roundtrip
 (upload + download + checksum check). Run once per row of your table:
 
     python loadtest.py --clients 1 --ops 20
