@@ -137,10 +137,34 @@ def handle_client(sock, addr):
                 log.info("LIST -> %d file(s)", len(entries))
 
             elif msg_type == DELETE:
-                # TODO: decode the filename, then while holding index_lock remove
-                # it from index and delete the file in FILES_DIR. Reply OK, or
-                # ERR_NOT_FOUND if it isn't in the index.
-                send_err(sock, ERR_NOT_IMPLEMENTED, "DELETE not implemented yet")
+                name = payload.decode()
+
+                if not valid_name(name):
+                    send_err(sock, ERR_BAD_REQUEST, f"invalid filename: {name!r}")
+                    continue
+
+                error = None
+                with index_lock:     # index and disk change together
+                    if name not in index:
+                        error = (ERR_NOT_FOUND, f"no such file: {name}")
+                    else:
+                        try:
+                            os.remove(os.path.join(FILES_DIR, name))
+                        except FileNotFoundError:
+                            pass     # already gone from disk; still drop it from the index
+                        except OSError as e:
+                            # a file another client is still downloading
+                            error = (ERR_BAD_REQUEST, f"could not delete {name}: {e.strerror}")
+
+                        if error is None:
+                            del index[name]
+
+                if error:
+                    send_err(sock, *error)
+                    continue
+
+                send_msg(sock, OK, b"deleted")
+                log.info("DELETE %r", name)
 
             else:
                 send_err(sock, ERR_BAD_REQUEST, f"unexpected message type {msg_type}")

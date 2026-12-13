@@ -90,8 +90,8 @@ def list_files(sock):
 
 
 def delete(sock, name):
-    # TODO: DELETE message
-    raise NotImplementedError("delete is not implemented yet")
+    send_msg(sock, DELETE, name.encode())
+    expect(sock, OK)
 
 
 def main():
