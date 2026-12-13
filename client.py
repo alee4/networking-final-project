@@ -28,6 +28,55 @@ def log(msg):
     print(f"{time.strftime('%H:%M:%S')} {msg}", flush=True)
 
 
+class RetryingConnection:
+    """
+    Holds a socket that can be replaced. run(op) calls op(sock); on a connection
+    failure it closes the socket, waits, reconnects, and runs op again.
+
+    Retried: ConnectionError (refused, reset, broken pipe, "connection closed
+    by peer") and socket.timeout. Not retried: ServerError, since an ERR reply
+    means the server is up and rejected the request.
+
+    Backoff: 0.5, 1, 2, 2, 2, ... s (doubling, capped at 2 s), 8 retries, so an
+    operation keeps trying for about 13.5 s before the error is raised.
+    """
+
+    def __init__(self, host, port, retries=8, base_delay=0.5, max_delay=2.0, timeout=30):
+        self.host, self.port, self.timeout = host, port, timeout
+        self.retries, self.base_delay, self.max_delay = retries, base_delay, max_delay
+        self.sock = None
+        self.retry_count = 0
+
+    def close(self):
+        if self.sock is not None:
+            self.sock.close()
+            self.sock = None
+
+    def run(self, op):
+        for attempt in range(self.retries + 1):
+            try:
+                if self.sock is None:
+                    self.sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
+                    log(f"connected to {self.host}:{self.port}")
+                return op(self.sock)
+
+            except (ConnectionError, socket.timeout) as e:
+                self.close()
+                if attempt == self.retries:
+                    raise
+
+                delay = min(self.base_delay * 2 ** attempt, self.max_delay)
+                self.retry_count += 1
+                log(f"{type(e).__name__}: {e}; reconnecting in {delay:.1f}s ({attempt + 1}/{self.retries})")
+                time.sleep(delay)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
 def expect(sock, want):
     msg_type, payload = recv_msg(sock)
     if msg_type == ERR:
@@ -110,39 +159,38 @@ def main():
     args = ap.parse_args()
 
     try:
-        with socket.create_connection((args.host, args.port), timeout=30) as sock:
-            log(f"connected to {args.host}:{args.port}")
+        with RetryingConnection(args.host, args.port, timeout=30) as conn:
             t0 = time.perf_counter()
 
             if args.cmd == "put":
                 with open(args.path, "rb") as f:
                     data = f.read()
                 name = args.name or os.path.basename(args.path)
-                put(sock, name, data, args.delay)
+                conn.run(lambda s: put(s, name, data, args.delay))
                 log(f"uploaded {name} ({len(data)} bytes)")
 
             elif args.cmd == "get":
-                data = get(sock, args.name)
+                data = conn.run(lambda s: get(s, args.name))
                 with open(args.output or args.name, "wb") as f:
                     f.write(data)
                 log(f"downloaded {args.name} ({len(data)} bytes, checksum OK)")
 
             elif args.cmd == "list":
-                entries = list_files(sock)
+                entries = conn.run(list_files)
                 for name, size, sha in entries:
                     print(f"{name:<30} {size:>12}  {sha.hex()[:16]}...")
                 print(f"{len(entries)} file(s)")
 
             elif args.cmd == "delete":
-                delete(sock, args.name)
+                conn.run(lambda s: delete(s, args.name))
                 log(f"deleted {args.name}")
 
             elif args.cmd == "roundtrip":
                 with open(args.path, "rb") as f:
                     data = f.read()
                 name = os.path.basename(args.path)
-                put(sock, name, data, args.delay)
-                got = get(sock, name)
+                conn.run(lambda s: put(s, name, data, args.delay))
+                got = conn.run(lambda s: get(s, name))
                 same = hashlib.sha256(got).digest() == hashlib.sha256(data).digest()
                 log("checksums match" if same else "CHECKSUM MISMATCH")
 
@@ -153,8 +201,7 @@ def main():
         return 1
     
     except (ConnectionError, socket.timeout) as e:
-        log(f"connection lost: {e}")
-        # TODO reconnect and retry a few times
+        log(f"connection lost, retries exhausted: {e}")
         return 2
     
     return 0

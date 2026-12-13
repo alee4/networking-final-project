@@ -15,6 +15,7 @@ venv/
 # data
 #*.pcap
 #*.pcapng
+saved_results/
 results/
 
 # OS / editor junk
